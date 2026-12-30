@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My Planner</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5b4bc4">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -85,7 +88,7 @@ progress{width:100%;height:12px;accent-color:var(--accent);margin-bottom:10px}
 const SUPABASE_URL='https://tjjifulnfrmcxprhsait.supabase.co';
 const SUPABASE_KEY='sb_publishable_sCkom1pQ2xSkk5FjjNBIHg_xoOnUdt_';
 
-const blank=()=>({days:{},habits:[],todos:[],study:[],god:[],money:[],ch:{step:1,done:{}},vision:[],events:{},pages:[],bible:{},cfg:{app:'My 2027',name:'',accent:'#5b4bc4',dark:false,scene:true,water:8,titles:{},menu:{},order:[],extra:{}}});
+const blank=()=>({days:{},habits:[],todos:[],study:[],god:[],money:[],ch:{step:1,done:{}},vision:[],events:{},pages:[],bible:{},cfg:{app:'My Planner',name:'',accent:'#5b4bc4',dark:false,scene:true,water:8,titles:{},menu:{},order:[],extra:{}}});
 let S=blank(),sb=null,user=null,stamp=null,timer=null,dirty=false,saving=false;
 const status=t=>{const e=document.getElementById('status');if(e)e.textContent=t};
 function save(){dirty=true;status('Saving…');clearTimeout(timer);timer=setTimeout(push,800)}
@@ -127,7 +130,7 @@ function showAuth(mode='login',msg=''){
   else if(mode==='newpass'){user=r.data.user;load()}
   else note.textContent=''};
  const link=(t,m)=>h('button',{type:'button',textContent:t,onclick:()=>showAuth(m)});
- box.replaceChildren(card('My 2027',h('h2',{textContent:title}),form,
+ box.replaceChildren(card('My Planner',h('h2',{textContent:title}),form,
   mode==='login'?[link('New here? Sign up','signup'),link('Forgot password?','forgot')]:mode==='newpass'?null:link('Back to log in','login')))}
 
 async function logout(){clearTimeout(timer);await push();if((dirty||saving)&&!confirm('Some changes are not saved yet. Log out anyway?'))return;await sb.auth.signOut()}
