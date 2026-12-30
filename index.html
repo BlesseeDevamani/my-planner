@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Manrope,system-ui,sans-serif;color:#262650;background:linear-gradient(135deg,#e9defa,#c7dcf8) fixed;min-height:100vh}
+h1,h2{font-family:Fraunces,Georgia,serif;margin:0 0 12px}h2{font-size:18px}
+#app{display:flex;gap:16px;padding:16px;max-width:1100px;margin:auto}
+nav{width:180px;flex:none;display:flex;flex-direction:column;gap:4px}
+main{flex:1;min-width:0}
+.card{background:#ffffff99;border:1px solid #fff;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 6px 24px #5555a01a}
+button,input,textarea,select{font:inherit;color:inherit;border-radius:10px;border:1px solid #c9c6ee;padding:8px 10px;background:#fffc;max-width:100%}
+button{cursor:pointer}button.on{background:#4d4a9e;color:#fff}
+textarea{width:100%;min-height:100px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.grow{flex:1;min-width:120px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.grid button{padding:6px 2px;min-height:40px;font-size:13px}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:4px}
+.dots button{padding:6px 0;font-size:12px}
+.big{font:600 28px Fraunces,Georgia,serif}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px}td,th{padding:2px 4px;text-align:center;white-space:nowrap}
+td:first-child{text-align:left;position:sticky;left:0;background:#f3f0fc}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.photos img{width:100%;height:160px;object-fit:cover;border-radius:12px}
+.photos input{width:100%}
+@media(max-width:700px){#app{flex-direction:column;padding:12px}nav{width:auto;flex-direction:row;overflow-x:auto}nav button{flex:none}}
+.auth{max-width:360px;margin:8vh auto;padding:0 12px;width:100%}.auth input,.auth button{width:100%;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.stats button{text-align:left;padding:16px}.stats span{display:block}
+#status{font-size:12px;padding:4px 8px;white-space:nowrap}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="auth" class="auth"></div>
+<div id="app" hidden><nav></nav><main></main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// PASTE YOUR TWO VALUES FROM SUPABASE HERE
+const SUPABASE_URL='https://tjjifulnfrmcxprhsait.supabase.co';
+const SUPABASE_KEY='sb_publishable_sCkom1pQ2xSkk5FjjNBIHg_xoOnUdt_';
+
+const blank=()=>({days:{},habits:[],todos:[],study:[],god:[],money:[],ch:{step:1,done:{}},vision:[],events:{},pages:[]});
+let S=blank(),sb=null,user=null,stamp=null,timer=null,dirty=false,saving=false;
+const status=t=>{const e=document.getElementById('status');if(e)e.textContent=t};
+function save(){dirty=true;status('Saving…');clearTimeout(timer);timer=setTimeout(push,800)}
+async function push(){
+ if(!user||!dirty||saving)return;
+ saving=true;dirty=false;const id=user.id,now=new Date().toISOString(),row={data:S,updated_at:now};
+ const q=stamp?sb.from('planner').update(row).eq('user_id',id).eq('updated_at',stamp):sb.from('planner').insert({user_id:id,...row});
+ const{data,error}=await q.select('updated_at');
+ saving=false;
+ if(!user||user.id!==id)return;
+ if(error){dirty=true;status('Not saved. Retrying…');timer=setTimeout(push,5000);return}
+ if(!data.length){alert('This was changed on another device. Loading the latest version; please redo your last edit.');return load()}
+ stamp=data[0].updated_at;
+ if(dirty)push();else status('Saved ✓')}
+async function load(){
+ const{data,error}=await sb.from('planner').select('data,updated_at').maybeSingle();
+ if(error){showAuth('login','Could not load your planner: '+error.message);return}
+ S=Object.assign(blank(),data?.data);stamp=data?.updated_at||null;dirty=false;page='Dashboard';
+ document.getElementById('auth').hidden=true;document.getElementById('app').hidden=false;render()}
+
+function showAuth(mode='login',msg=''){
+ const box=document.getElementById('auth');box.hidden=false;document.getElementById('app').hidden=true;
+ const email=h('input',{type:'email',placeholder:'Email',autocomplete:'email'});
+ const pass=h('input',{type:'password',placeholder:mode==='newpass'?'New password':'Password'});
+ const note=h('p',{textContent:msg});
+ const title={login:'Log in',signup:'Sign up',forgot:'Reset password',newpass:'Set new password'}[mode];
+ const go=h('button',{className:'on',textContent:title});
+ const form=h('form',{},mode==='newpass'?null:email,mode==='forgot'?null:pass,go,note);
+ form.onsubmit=async e=>{e.preventDefault();go.disabled=true;note.textContent='Please wait…';
+  const to=location.origin+location.pathname,creds={email:email.value.trim(),password:pass.value};
+  const r=mode==='login'?await sb.auth.signInWithPassword(creds)
+   :mode==='signup'?await sb.auth.signUp({...creds,options:{emailRedirectTo:to}})
+   :mode==='forgot'?await sb.auth.resetPasswordForEmail(creds.email,{redirectTo:to})
+   :await sb.auth.updateUser({password:pass.value});
+  go.disabled=false;
+  if(r.error)note.textContent=r.error.message;
+  else if(mode==='signup'&&!r.data.session)note.textContent='Check your email to confirm, then log in.';
+  else if(mode==='forgot')note.textContent='Check your email for the reset link.';
+  else if(mode==='newpass'){user=r.data.user;load()}
+  else note.textContent=''};
+ const link=(t,m)=>h('button',{type:'button',textContent:t,onclick:()=>showAuth(m)});
+ box.replaceChildren(card('My 2027',h('h2',{textContent:title}),form,
+  mode==='login'?[link('New here? Sign up','signup'),link('Forgot password?','forgot')]:mode==='newpass'?null:link('Back to log in','login')))}
+
+async function logout(){clearTimeout(timer);await push();if((dirty||saving)&&!confirm('Some changes are not saved yet. Log out anyway?'))return;await sb.auth.signOut()}
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let page='Dashboard',date=iso(new Date()),month=date.slice(0,7);
+const day=()=>S.days[date]||(S.days[date]={});
+function h(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!=null));return e}
+const card=(title,...k)=>h('section',{className:'card'},title?h('h2',{textContent:title}):null,...k);
+const row=(...k)=>h('div',{className:'row'},...k);
+const btn=(t,fn,on)=>h('button',{textContent:t,className:on?'on':'',onclick:fn});
+const act=fn=>()=>{fn();save();render()};
+function field(obj,key,type='text',ph=''){
+ const e=type==='area'?h('textarea'):h('input',{type});
+ e.placeholder=ph;e.value=obj[key]??'';if(type==='text')e.className='grow';
+ e.oninput=()=>{obj[key]=e.value;save()};return e}
+const del=(arr,i)=>btn('✕',()=>{if(confirm('Delete this?'))act(()=>arr.splice(i,1))()});
+function datePick(){const e=h('input',{type:'date',value:date});e.onchange=()=>{if(e.value){date=e.value;month=date.slice(0,7);render()}};return e}
+function monthPick(){const e=h('input',{type:'month',value:month});e.onchange=()=>{if(e.value){month=e.value;render()}};return e}
+const daysIn=()=>{const[y,m]=month.split('-').map(Number);return new Date(y,m,0).getDate()};
+const dd=n=>month+'-'+String(n).padStart(2,'0');
+
+function todoCard(){
+ const inp=h('input',{className:'grow',placeholder:'New to-do'});
+ const add=()=>{if(inp.value.trim())act(()=>S.todos.push({date,text:inp.value.trim(),done:false}))()};
+ inp.onkeydown=e=>{if(e.key==='Enter')add()};
+ return card('To-do',S.todos.map((t,i)=>t.date!==date?null:row(h('input',{type:'checkbox',checked:t.done,onchange:act(()=>t.done=!t.done)}),field(t,'text'),del(S.todos,i))),row(inp,btn('Add',add)))}
+function habitChecks(){
+ const d=day();d.h=d.h||{};
+ return card('Habits',S.habits.length?S.habits.map(x=>row(btn((d.h[x.id]?'✓ ':'')+x.name,act(()=>d.h[x.id]=!d.h[x.id]),d.h[x.id]))):h('p',{textContent:'Add habits in the Tracker page.'}))}
+
+const views={
+Dashboard:()=>{
+ const t=iso(new Date()),d=S.days[t]||{},todos=S.todos.filter(x=>x.date===t);
+ const saved=Object.keys(S.ch.done).filter(k=>S.ch.done[k]).reduce((a,k)=>a+k*(Number(S.ch.step)||0),0)+S.money.reduce((a,m)=>a+(Number(m.amt)||0),0);
+ const stat=(label,value,to)=>h('button',{onclick:()=>{date=t;month=t.slice(0,7);page=to;render()}},h('span',{textContent:label}),h('span',{className:'big',textContent:value}));
+ return[h('p',{textContent:'Hello '+user.email.split('@')[0]+' · '+new Date().toDateString()}),h('div',{className:'stats'},
+  stat('To-dos done',todos.filter(x=>x.done).length+'/'+todos.length,'Today'),
+  stat('Habits done',S.habits.filter(x=>d.h?.[x.id]).length+'/'+S.habits.length,'Tracker'),
+  stat('Water',(d.water||0)+' glasses','Health'),
+  stat('Study hours',S.study.filter(x=>x.date===t).reduce((a,x)=>a+(Number(x.hrs)||0),0),'Study Tracker'),
+  stat('Money saved','₹'+saved.toLocaleString('en-IN'),'Finance'),
+  stat('Plans today',(S.events[t]||[]).length,'Calendar'))]},
+Today:()=>[row(datePick()),todoCard(),habitChecks(),card('Diary',field(day(),'diary','area','Dear diary...'))],
+Health:()=>{const d=day();return[row(datePick()),
+ card('Water',row(btn('−',act(()=>d.water=Math.max(0,(d.water||0)-1))),h('span',{className:'big',textContent:(d.water||0)+' glasses'}),btn('+',act(()=>d.water=(d.water||0)+1)))),
+ card('Sleep and steps',row('Sleep hours',field(d,'sleep','number'),'Steps',field(d,'steps','number'))),
+ card('Workout',field(d,'workout','area','What did you do?')),card('Meals',field(d,'meals','area'))]},
+Tracker:()=>{
+ const n=daysIn(),nums=[...Array(n)].map((_,i)=>i+1);
+ const inp=h('input',{className:'grow',placeholder:'New habit'});
+ const table=h('table',{},h('tr',{},h('th',{textContent:'Habit'}),nums.map(i=>h('th',{textContent:i})),h('th',{textContent:'Total'})),
+  S.habits.map(x=>h('tr',{},h('td',{textContent:x.name}),nums.map(i=>{const k=dd(i),on=S.days[k]?.h?.[x.id];return h('td',{},btn(on?'✓':'·',act(()=>{const d=S.days[k]||(S.days[k]={});d.h=d.h||{};d.h[x.id]=!on}),on))}),h('td',{textContent:nums.filter(i=>S.days[dd(i)]?.h?.[x.id]).length+'/'+n}))));
+ return[card('Month view',row(monthPick()),h('div',{className:'scroll'},table)),
+  row(datePick()),habitChecks(),
+  card('Edit habits',S.habits.map((x,i)=>row(field(x,'name'),del(S.habits,i))),row(inp,btn('Add',()=>{if(inp.value.trim())act(()=>S.habits.push({id:Date.now(),name:inp.value.trim()}))()})))]},
+Calendar:()=>{
+ const n=daysIn(),first=new Date(month+'-01T00:00').getDay(),ev=S.events[date]||(S.events[date]=[]);
+ return[card(null,row(monthPick()),h('div',{className:'grid'},['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>h('b',{textContent:x})),[...Array(first)].map(()=>h('span')),
+  [...Array(n)].map((_,i)=>{const k=dd(i+1);return btn((i+1)+(S.events[k]?.length?' •':''),()=>{date=k;render()},k===date)}))),
+  card('Plans for '+date,ev.map((e,i)=>row(field(e,'text'),del(ev,i))),btn('+ Add plan',act(()=>ev.push({text:''}))))]},
+God:()=>[row(datePick()),card('Prayer',field(day(),'prayer','area')),card('Grateful for',field(day(),'grateful','area')),card('Verse or thought',field(day(),'verse','area')),
+ card('Prayer list',S.god.map((g,i)=>row(h('input',{type:'checkbox',checked:!!g.done,title:'Answered',onchange:act(()=>g.done=!g.done)}),field(g,'text'),del(S.god,i))),btn('+ Add',act(()=>S.god.push({text:''}))))],
+Finance:()=>{
+ const c=S.ch,step=Number(c.step)||0;
+ const chal=Object.keys(c.done).filter(k=>c.done[k]).reduce((a,k)=>a+k*step,0);
+ const other=S.money.reduce((a,m)=>a+(Number(m.amt)||0),0);
+ const rs=v=>'₹'+v.toLocaleString('en-IN');
+ const stepIn=field(c,'step','number');stepIn.onchange=render;
+ return[card('Money saved',h('div',{className:'big',textContent:rs(chal+other)}),h('div',{textContent:'Challenge '+rs(chal)+' · Other '+rs(other)})),
+  card('365 days challenge',row('Day 1 amount ₹',stepIn),h('p',{textContent:'Day N = N × this amount. Full year: '+rs(66795*step)+'. Tap a day once you have saved it.'}),
+   h('div',{className:'dots'},[...Array(365)].map((_,i)=>btn(i+1,act(()=>c.done[i+1]=!c.done[i+1]),c.done[i+1])))),
+  card('Other savings',S.money.map((m,i)=>{const a=field(m,'amt','number','Amount');a.onchange=render;return row(field(m,'date','date'),field(m,'note','text','Note'),a,del(S.money,i))}),btn('+ Add',act(()=>S.money.push({date,note:'',amt:''}))))]},
+'Vision Board':()=>{
+ const up=h('input',{type:'file',accept:'image/*',multiple:true});
+ up.onchange=()=>[...up.files].forEach(f=>{const img=new Image();img.onload=()=>{const s=Math.min(1,700/Math.max(img.width,img.height)),c=h('canvas',{width:img.width*s,height:img.height*s});c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.vision.push({src:c.toDataURL('image/jpeg',.75),text:''});URL.revokeObjectURL(img.src);save();render()};img.src=URL.createObjectURL(f)});
+ return[card('Add photos',up),h('div',{className:'photos'},S.vision.map((v,i)=>h('div',{className:'card'},h('img',{src:v.src,alt:v.text}),row(field(v,'text','text','Caption'),del(S.vision,i)))))]},
+'Study Tracker':()=>{
+ const list=S.study.filter(s=>s.date===date),sum=a=>a.reduce((t,s)=>t+(Number(s.hrs)||0),0);
+ return[row(datePick()),card('Study log',list.map(s=>{const hr=field(s,'hrs','number','Hours');hr.onchange=render;return row(h('input',{type:'checkbox',checked:!!s.done,onchange:act(()=>s.done=!s.done)}),field(s,'subject','text','Subject'),field(s,'topic','text','Topic'),hr,del(S.study,S.study.indexOf(s)))}),btn('+ Add',act(()=>S.study.push({date,subject:'',topic:'',hrs:''})))),
+  card('Hours',h('div',{textContent:'This date: '+sum(list)+' · This month: '+sum(S.study.filter(s=>s.date.startsWith(date.slice(0,7))))}))]},
+};
+
+function customView(p){return[card(null,row(field(p,'name'),btn('Rename',act(()=>page=p)),btn('Delete page',()=>{if(confirm('Delete this page and its entries?'))act(()=>{S.pages.splice(S.pages.indexOf(p),1);page='Today'})()}))),
+ p.items.map((it,i)=>card(null,row(field(it,'title','text','Title'),field(it,'date','date'),del(p.items,i)),field(it,'body','area','Write here'))),
+ btn('+ Add entry',act(()=>p.items.push({title:'',date,body:''})))]}
+
+function backup(){const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'my2027-backup-'+iso(new Date())+'.json'});a.click()}
+function restore(){const f=h('input',{type:'file',accept:'.json'});f.onchange=async()=>{try{const data=JSON.parse(await f.files[0].text());if(!data.days)throw 0;if(confirm('Replace everything here with this backup?'))act(()=>S=Object.assign(blank(),data))()}catch(e){alert('That is not a backup file.')}};f.click()}
+
+function render(){
+ const custom=typeof page==='object';
+ document.querySelector('nav').replaceChildren(
+  ...Object.keys(views).map(n=>btn(n,()=>{page=n;render()},page===n)),
+  ...S.pages.map(p=>btn(p.name||'Untitled',()=>{page=p;render()},page===p)),
+  btn('+ New page',()=>{const name=prompt('Page name?');if(name)act(()=>{page={name,items:[]};S.pages.push(page)})()}),
+  btn('⬇ Backup',backup),btn('⬆ Restore',restore),btn('Log out',logout),h('span',{id:'status',textContent:dirty?'Saving…':'Saved ✓'}));
+ document.querySelector('main').replaceChildren(h('h1',{textContent:custom?page.name:page}),...(custom?customView(page):views[page]()));
+}
+if(SUPABASE_URL.startsWith('PASTE')||!window.supabase){
+ document.getElementById('auth').replaceChildren(card('Almost there',h('p',{textContent:window.supabase?'Paste your Supabase URL and key into index.html.':'Could not load the login library. Check your internet and reload.'})))
+}else{
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ let recovering=false;
+ showAuth();
+ sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{
+  if(event==='PASSWORD_RECOVERY'){recovering=true;showAuth('newpass')}
+  else if(!session){if(user){user=null;stamp=null;dirty=false;S=blank();document.querySelector('main').replaceChildren();showAuth()}}
+  else if(!recovering&&user?.id!==session.user.id){user=session.user;load()}
+  if(event==='USER_UPDATED')recovering=false},0));
+ document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden){push();return}
+  if(!user||dirty||saving)return;
+  const{data}=await sb.from('planner').select('updated_at').maybeSingle();
+  if(data&&data.updated_at!==stamp&&!dirty&&!saving){const p=page;await load();if(typeof p==='string'){page=p;render()}}});
+ addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}})
+}
+</script>
+</body>
+</html>
