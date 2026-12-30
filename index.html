@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My 2027</title>
+<title>My Planner</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -64,6 +64,7 @@ body.in #sky{display:none}
 main.enter>*{animation:enter .4s both}
 @media(max-width:700px){#app{flex-direction:column}nav{width:100%;height:auto;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line);z-index:5}nav>b{display:none}main{width:100%;padding:12px}}
 @media(prefers-reduced-motion:reduce){#sky i,.spark,main.enter>*{animation:none}.spark{display:none}}
+progress{width:100%;height:12px;accent-color:var(--accent);margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -84,7 +85,7 @@ main.enter>*{animation:enter .4s both}
 const SUPABASE_URL='https://tjjifulnfrmcxprhsait.supabase.co';
 const SUPABASE_KEY='sb_publishable_sCkom1pQ2xSkk5FjjNBIHg_xoOnUdt_';
 
-const blank=()=>({days:{},habits:[],todos:[],study:[],god:[],money:[],ch:{step:1,done:{}},vision:[],events:{},pages:[],cfg:{app:'My 2027',name:'',accent:'#5b4bc4',dark:false,scene:true,water:8,titles:{},menu:{},order:[],extra:{}}});
+const blank=()=>({days:{},habits:[],todos:[],study:[],god:[],money:[],ch:{step:1,done:{}},vision:[],events:{},pages:[],bible:{},cfg:{app:'My 2027',name:'',accent:'#5b4bc4',dark:false,scene:true,water:8,titles:{},menu:{},order:[],extra:{}}});
 let S=blank(),sb=null,user=null,stamp=null,timer=null,dirty=false,saving=false;
 const status=t=>{const e=document.getElementById('status');if(e)e.textContent=t};
 function save(){dirty=true;status('Saving…');clearTimeout(timer);timer=setTimeout(push,800)}
@@ -148,7 +149,7 @@ function field(obj,key,type='text',ph=''){
  e.placeholder=ph;e.value=obj[key]??'';if(type==='text')e.className='grow';
  e.oninput=()=>{obj[key]=e.value;save()};return e}
 const del=(arr,i)=>btn('✕',()=>{if(confirm('Delete this?'))act(()=>arr.splice(i,1))()});
-function datePick(){const e=h('input',{type:'date',value:date});e.onchange=()=>{if(e.value){date=e.value;month=date.slice(0,7);render()}};return e}
+function datePick(){const e=h('input',{type:'date',value:date});e.onchange=()=>{if(e.value){bibleMonth=null;date=e.value;month=date.slice(0,7);render()}};return e}
 function monthPick(){const e=h('input',{type:'month',value:month});e.onchange=()=>{if(e.value){month=e.value;render()}};return e}
 const daysIn=()=>{const[y,m]=month.split('-').map(Number);return new Date(y,m,0).getDate()};
 const dd=n=>month+'-'+String(n).padStart(2,'0');
@@ -161,6 +162,22 @@ function todoCard(){
 function habitChecks(){
  const d=day();d.h=d.h||{};
  return card('Habits',S.habits.length?S.habits.map(x=>row(btn((d.h[x.id]?'✓ ':'')+x.name,act(()=>d.h[x.id]=!d.h[x.id]),d.h[x.id]))):h('p',{textContent:'Add habits in the Tracker page.'}))}
+
+// Bible plan 2027: one chapter a day, 1 Jan to 29 Jun
+const PLAN=[['John',1,21],['1 John',1,5],['2 John',1,1],['3 John',1,1],['Matthew',1,28],['Mark',1,16],['Luke',1,24],['Acts',1,15],['James',1,5],['Acts',16,19],['1 Corinthians',1,16],['2 Corinthians',1,13],['Romans',1,16],['Acts',20,28],['Philippians',1,4],['Philemon',1,1],['Jude',1,1]]
+ .flatMap(([book,from,to])=>[...Array(to-from+1)].map((_,i)=>book+' '+(from+i)))
+ .map((chapter,i)=>({date:new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10),chapter}));
+let bibleMonth=null;
+const short=k=>new Date(k+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const readRow=(p,label)=>h('label',{className:'row'},h('input',{type:'checkbox',checked:!!S.bible[p.date],onchange:act(()=>S.bible[p.date]=!S.bible[p.date])}),h('span',{textContent:label}));
+function bibleCards(){
+ const now=PLAN.find(p=>p.date===date),read=PLAN.filter(p=>S.bible[p.date]).length;
+ const shownMonth=bibleMonth||(now?date.slice(0,7):'2027-01');
+ const none=date<PLAN[0].date?'Your plan starts on 1 Jan 2027 with John 1.':'The plan finished on 29 Jun 2027.';
+ return[card("Today's chapter",...(now?[h('div',{className:'big',textContent:now.chapter}),readRow(now,'I read it ('+short(now.date)+')')]:[h('p',{textContent:none})])),
+  card('Reading checklist',h('p',{textContent:read+' of '+PLAN.length+' chapters read'}),h('progress',{max:PLAN.length,value:read}),
+   row(['Jan','Feb','Mar','Apr','May','Jun'].map((n,i)=>btn(n,()=>{bibleMonth='2027-0'+(i+1);render()},shownMonth==='2027-0'+(i+1)))),
+   h('div',{},PLAN.filter(p=>p.date.startsWith(shownMonth)).map(p=>readRow(p,short(p.date)+' · '+p.chapter))))]}
 
 const views={
 Dashboard:()=>{
@@ -195,7 +212,7 @@ Calendar:()=>{
  return[card(null,row(monthPick()),h('div',{className:'grid'},['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>h('b',{textContent:x})),[...Array(first)].map(()=>h('span')),
   [...Array(n)].map((_,i)=>{const k=dd(i+1);return btn((i+1)+(S.events[k]?.length?' •':''),()=>{date=k;render()},k===date)}))),
   card('Plans for '+date,ev.map((e,i)=>row(field(e,'text'),del(ev,i))),btn('+ Add plan',act(()=>ev.push({text:''}))))]},
-God:()=>[row(datePick()),card('Prayer',field(day(),'prayer','area')),card('Grateful for',field(day(),'grateful','area')),card('Verse or thought',field(day(),'verse','area')),
+God:()=>[row(datePick()),...bibleCards(),card('Prayer',field(day(),'prayer','area')),card('Grateful for',field(day(),'grateful','area')),card('Verse or thought',field(day(),'verse','area')),
  card('Prayer list',S.god.map((g,i)=>row(h('input',{type:'checkbox',checked:!!g.done,title:'Answered',onchange:act(()=>g.done=!g.done)}),field(g,'text'),del(S.god,i))),btn('+ Add',act(()=>S.god.push({text:''}))))],
 Finance:()=>{
  const c=S.ch,step=Number(c.step)||0;
